@@ -1,0 +1,506 @@
+# We maken zeven helpers:
+
+# input_number:
+# Verbruik gisteren
+#   Naam: Water1
+#   min: 0
+#   max: 100
+#   step: 0.001
+#   unit_of_measurement: "m³"
+#   mode: box
+
+# Verbruik eergisteren
+#   Naam: Water2
+#   min: 0
+#   max: 100
+#   step: 0.001
+#   unit_of_measurement: "m³"
+#   mode: box
+
+# Verbruik 3 dagen geleden
+#   Naam: Water3
+#   min: 0
+#   max: 100
+#   step: 0.001
+#   unit_of_measurement: "m³"
+#   mode: box
+
+# Verbruik 4 dagen geleden
+#   Naam: Water4
+#   min: 0
+#   max: 100
+#   step: 0.001
+#   unit_of_measurement: "m³"
+#   mode: box
+
+# Verbruik 5 dagen geleden
+#   Naam: Water5
+#   min: 0
+#   max: 100
+#   step: 0.001
+#   unit_of_measurement: "m³"
+#   mode: box
+
+# Verbruik 6 dagen geleden
+#   Naam: Water6
+#   min: 0
+#   max: 100
+#   step: 0.001
+#   unit_of_measurement: "m³"
+#   mode: box
+
+# Verbruik 7 dagen geleden
+#   Naam: Water7
+#   min: 0
+#   max: 100
+#   step: 0.001
+#   unit_of_measurement: "m³"
+#   mode: box
+
+
+# We hebben ook nog een teller nodig om bij te houden hoeveel volledige meetdagen zijn opgeslagen.
+# input_number:
+#   Naam: Water geldige dagen
+#   min: 0
+#   max: 7
+#   step: 1
+
+# Deze teller voorkomt dat we tijdens de eerste dagen een gemiddelde berekenen alsof er al zeven meetdagen beschikbaar zijn
+
+# Maak daarnaast ook nog 4 Utility Meters aan
+
+# Utility Meter:
+#   Naam: Waterverbruik dag
+#   input sensor: sensor.watermeter_195200_totaal_water_verbruik
+#   cycle: daily
+
+#   Naam: Waterverbruik week
+#   input sensor: sensor.watermeter_195200_totaal_water_verbruik
+#   cycle: weekly
+
+#   Naam: Waterverbruik maand
+#   input sensor: sensor.watermeter_195200_totaal_water_verbruik
+#   cycle: monthly
+
+#   Naam: Waterverbruik jaar
+#   input sensor: sensor.watermeter_195200_totaal_water_verbruik
+#   cycle: yearly
+
+# Maak een counter aan
+# Counter:
+#   Naam: Water boven alarmdrempel dagen
+#   min: 0
+#   max: 999
+#   step: 1
+#   mode: Input field
+
+# Deze helper voorkomt dat je meerdere meldingen in dezelfde nacht ontvangt.
+# Input_boolean:
+#   Naam: Water nachtmelding verstuurd
+
+
+# Dagelijks waterverbruik opslaan
+  - id: waterverbruik_dagelijks_opslaan
+    alias: Waterverbruik - Dagelijkse registratie
+    description: Slaat het afgesloten dagverbruik op in de zeven helpers
+    initial_state: true 
+    triggers:
+      - trigger: time
+        at: "00:05:00"
+    conditions:
+      - condition: template
+        value_template: >
+          {{ is_number(state_attr('sensor.waterverbruik_dag', 'last_period')) }}
+    actions:
+      # Bestaande waarden eerst vastleggen
+      - variables:
+          gisteren: >
+            {{ state_attr('sensor.waterverbruik_dag', 'last_period') | float(0) }}
+          water2: "{{ states('input_number.water2') | float(0) }}"
+          water3: "{{ states('input_number.water3') | float(0) }}"
+          water4: "{{ states('input_number.water4') | float(0) }}"
+          water5: "{{ states('input_number.water5') | float(0) }}"
+          water6: "{{ states('input_number.water6') | float(0) }}"
+      # Waarden één positie doorschuiven
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.water7
+        data:
+          value: "{{ water6 }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.water6
+        data:
+          value: "{{ water5 }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.water5
+        data:
+          value: "{{ water4 }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.water4
+        data:
+          value: "{{ water3 }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.water3
+        data:
+          value: "{{ water2 }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.water2
+        data:
+          value: "{{ states('input_number.water1') | float(0) }}"
+      # Het afgesloten dagverbruik opslaan als nieuwste meting
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.water1
+        data:
+          value: "{{ gisteren }}"
+      # Aantal beschikbare meetdagen ophogen tot maximaal 7
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.water_geldige_dagen
+        data:
+          value: >
+            {{ [7, states('input_number.water_geldige_dagen') | int(0) + 1] | min }}
+    trace:
+      stored_traces: 10
+    mode: single
+
+
+# Afwijkend waterverbruik controleren
+# Deze automation vergelijkt het afgesloten dagverbruik met de bestaande alarmdrempel
+  - id: water_afwijkend_verbruik_controleren
+    alias: Waterverbruik - Afwijkend verbruik controleren
+    description: Controleert dagelijks of het waterverbruik boven de 7-daagse alarmdrempel ligt
+    initial_state: true 
+    triggers:
+      - trigger: time
+        at: "00:04:00"
+    conditions:
+      - condition: numeric_state
+        entity_id: input_number.water_geldige_dagen
+        above: 6
+      - condition: template
+        value_template: >
+          {{ is_number(state_attr('sensor.waterverbruik_dag', 'last_period'))
+            and is_number(states('sensor.water_alarmdrempel')) }}
+    actions:
+      - variables:
+          dagverbruik: >
+            {{ state_attr('sensor.waterverbruik_dag', 'last_period') | float(0) }}
+          alarmdrempel: >
+            {{ states('sensor.water_alarmdrempel') | float(0) }}
+      - choose:
+          # Verbruik ligt boven de alarmdrempel
+          - conditions:
+              - condition: template
+                value_template: >
+                  {{ dagverbruik | float > alarmdrempel | float }}
+            sequence:
+              - action: counter.increment
+                target:
+                  entity_id: counter.water_boven_alarmdrempel_dagen
+        # Verbruik ligt niet boven de alarmdrempel
+        default:
+          - action: counter.reset
+            target:
+              entity_id: counter.water_boven_alarmdrempel_dagen
+    trace:
+      stored_traces: 10
+    mode: single
+
+
+# Waarschuwing afwijkend waterverbruik na 3 dagen
+  - id: water_waarschuwing_afwijkend_verbruik
+    alias: Waterverbruik - Waarschuwing afwijkend verbruik
+    description: Stuurt een melding na drie opeenvolgende dagen met afwijkend waterverbruik
+    initial_state: true
+    triggers:
+      - trigger: numeric_state
+        entity_id: counter.water_boven_alarmdrempel_dagen
+        above: 2
+    conditions: []
+    actions:
+      - variables:
+          dagverbruik: >
+            {{ state_attr('sensor.waterverbruik_dag', 'last_period') | float(0) }}
+          alarmdrempel: >
+            {{ states('sensor.water_alarmdrempel') | float(0) }}
+      - action: notify.henk
+        data:
+          title: "Waarschuwing waterverbruik"
+          message: >
+            Het waterverbruik ligt inmiddels drie dagen achter elkaar boven
+            de ingestelde alarmdrempel.
+
+            Laatste dagverbruik: {{ dagverbruik | round(3) }} m³.
+            Alarmdrempel: {{ alarmdrempel | round(3) }} m³.
+
+            Controleer of er mogelijk sprake is van onnodig waterverbruik
+            of een lekkage.
+    trace:
+      stored_traces: 10
+    mode: single
+
+
+# Automation: nachtelijke waterstroming melden
+  - id: water_nachtelijke_stroming_melden
+    alias: Waterverbruik - Nachtelijke waterstroming
+    description: Waarschuwt bij langdurige waterstroming tijdens de nacht
+    initial_state: true
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.water_nachtelijke_stroming
+        to: "on"
+      - trigger: time
+        at: "00:01:00"
+    conditions:
+      - condition: time
+        after: "00:00:00"
+        before: "06:00:00"
+      - condition: state
+        entity_id: binary_sensor.water_nachtelijke_stroming
+        state: "on"
+      - condition: state
+        entity_id: input_boolean.water_nachtmelding_verstuurd
+        state: "off"
+    actions:
+      # Markeer dat de nachtelijke melding is verstuurd
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.water_nachtmelding_verstuurd
+      # Melding naar Henk
+      - action: notify.henk
+        data:
+          title: "Waarschuwing nachtelijke waterstroming"
+          message: >
+            Er is gedurende minimaal 15 minuten onafgebroken
+            waterstroming gedetecteerd.
+
+            Huidige waterstroming:
+            {{ states('sensor.watermeter_195200_water_gebruik') }} L/min.
+
+            Controleer de waterleidingen, kranen en eventuele
+            waterverbruikende apparaten op mogelijk onnodig verbruik
+            of een lekkage.
+    trace:
+      stored_traces: 10
+    mode: single
+
+
+# Automation: nachtelijke melding resetten
+# Om de volgende nacht opnieuw een waarschuwing te kunnen versturen, zetten we de helper iedere avond om 23:59 uur terug
+  - id: water_nachtmelding_reset
+    alias: Waterverbruik - Nachtmelding resetten
+    description: Maakt de nachtelijke meldingscontrole dagelijks opnieuw beschikbaar
+    initial_state: true
+    triggers:
+      - trigger: time
+        at: "23:59:00"
+    actions:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.water_nachtmelding_verstuurd
+    trace:
+      stored_traces: 10
+    mode: single
+
+# Google Sheets (Optioneel)
+
+# Ik kies voor registratie om 06:20 uur. Dat is bewust later dan de bestaande controles om 00:04 en 00:05.
+# Zo is ook de volledige nachtelijke bewakingsperiode van 00:00 tot 06:00 afgerond voordat we de rij naar Google Sheets schrijven.
+# Er is één aandachtspunt: het zevendaagse gemiddelde en de alarmdrempel veranderen wanneer de zeven helpers om 00:05 doorschuiven.
+# Daarom slaan we eerst de waarden op die bij de controle om 00:04 zijn gebruikt.
+# Zo bevat de spreadsheet de juiste referentiewaarden bij het dagverbruik.
+
+# 1. Google Sheets voorbereiden
+
+# Maak in je bestaande spreadsheet een nieuw werkblad met de naam:
+# Waterverbruik
+# Zet in de eerste rij deze kolomnamen, in deze volgorde:
+# Kolom                            Inhoud
+# Datum                            Datum van de afgesloten verbruiksdag
+# Dag                              Weekdag
+# Dagverbruik_m3                   Afgesloten dagverbruik
+# Zevendaags_gemiddelde_m3         Gemiddelde van de zeven voorafgaande dagen
+# Alarmdrempel_m3                  De gebruikte alarmdrempel
+# Opeenvolgende_afwijkende_dagen   Stand van de teller
+# Nachtstroming_na_dag             Ja of nee
+
+# De laatste kolom geeft aan of er tijdens de nacht na de geregistreerde verbruiksdag langdurige waterstroming is gedetecteerd.
+
+# Vier aanvullende helpers
+# We hebben drie helpers nodig om de referentiewaarden tijdelijk te bewaren en één helper om dubbele registraties te voorkomen.
+
+# input_number:
+#   Naam: Water gemiddelde bij dagcontrole
+#   min: 0
+#   max: 1000
+#   step: 0,001
+#   unit_of_measurement: "m³"
+#   mode: box
+
+# input_number:
+#   Naam: Water alarmdrempel bij dagcontrole
+#   min: 0
+#   max: 1000
+#   step: 0,001
+#   unit_of_measurement: "m³"
+#   mode: box
+
+# input_boolean:
+#   Naam: Water referentie beschikbaar bij dagcontrole
+
+# input_datetime:
+#  Naam: Water laatste sheet registratie
+#  Date and Time
+
+# De eerste twee helpers bewaren de waarden die vóór het doorschuiven van de zeven dagmetingen golden.
+# De laatste helper onthoudt wanneer de laatste rij is geregistreerd.
+
+# Bestaande registratie-automation aanpassen
+
+# Open je bestaande automation:
+# Waterverbruik - Dagelijkse registratie
+# Zoek in de acties het gedeelte waarin de variabelen worden vastgelegd:
+    # - variables:
+    #     gisteren: >
+    #       {{ state_attr('sensor.waterverbruik_dag', 'last_period') | float(0) }}
+    #     water2: "{{ states('input_number.water2') | float(0) }}"
+    #     water3: "{{ states('input_number.water3') | float(0) }}"
+    #     water4: "{{ states('input_number.water4') | float(0) }}"
+    #     water5: "{{ states('input_number.water5') | float(0) }}"
+    #     water6: "{{ states('input_number.water6') | float(0) }}"
+
+# Direct na dit variabelenblok voeg je onderstaande acties toe. Dus vóór het doorschuiven van de helpers.
+    # # Referentiegemiddelde bewaren vóór het doorschuiven
+    # - action: input_number.set_value
+    #   target:
+    #     entity_id: input_number.water_gemiddelde_bij_dagcontrole
+    #   data:
+    #     value: >
+    #       {{ states('sensor.water_7_dagen_gemiddelde') | float(0) }}
+
+    # # Gebruikte alarmdrempel bewaren
+    # - action: input_number.set_value
+    #   target:
+    #     entity_id: input_number.water_alarmdrempel_bij_dagcontrole
+    #   data:
+    #     value: >
+    #       {{ states('sensor.water_alarmdrempel') | float(0) }}
+
+    # # Vastleggen of er een geldige referentie beschikbaar was
+    # - choose:
+    #     - conditions:
+    #         - condition: template
+    #           value_template: >
+    #             {{ is_number(states('sensor.water_7_dagen_gemiddelde')) }}
+    #       sequence:
+    #         - action: input_boolean.turn_on
+    #           target:
+    #             entity_id: input_boolean.water_referentie_beschikbaar_bij_dagcontrole
+    #   default:
+    #     - action: input_boolean.turn_off
+    #       target:
+    #         entity_id: input_boolean.water_referentie_beschikbaar_bij_dagcontrole
+
+# De rest van de bestaande registratie-automation blijft ongewijzigd.
+
+# Nachtelijke controle iets aanpassen
+# In je bestaande automation Waterverbruik - Nachtelijke waterstroming staat deze tijdsvoorwaarde:
+    # - condition: time
+    #   after: "00:00:00"
+    #   before: "06:00:00"
+
+# Verander alleen de eindtijd in:
+    # - condition: time
+    #   after: "00:00:00"
+    #   before: "06:15:00"
+
+# Waarom? De binary sensor heeft een vertraging van 15 minuten.
+# Een waterstroming die om 05:55 begint, wordt pas om 06:10 als langdurige stroming herkend.
+# Met deze aanpassing kan die nog netjes worden gemeld.
+
+# De bewakingsperiode zelf blijft 00:00 tot 06:00 uur.
+
+# Nieuwe automation: Google Sheets-registratie
+# Dit is de nieuwe automation. Hij draait om 06:20 uur, nadat de nachtelijke bewaking is afgerond.
+
+  - id: waterverbruik_google_sheets_registratie
+#     alias: Waterverbruik - Google Sheets registratie
+#     description: Registreert dagelijks het afgesloten waterverbruik in Google Sheets
+#     trigger:
+#       - platform: time
+#         at: "06:20:00"
+#     condition:
+#       # Er moet een afgesloten dagperiode beschikbaar zijn
+#       - condition: template
+#         value_template: >
+#           {{ is_number(state_attr('sensor.waterverbruik_dag', 'last_period')) }}
+#       # Voorkom dat dezelfde dag tweemaal wordt geregistreerd
+#       - condition: template
+#         value_template: >
+#           {{ states('input_datetime.water_laatste_sheet_registratie')[:10]
+#              != (now() - timedelta(days=1)).strftime('%Y-%m-%d') }}
+#     action:
+#       - variables:
+#           datum: >
+#             {{ (now() - timedelta(days=1)).strftime('%Y-%m-%d') }}
+#           dag: >
+#             {{ ['maandag', 'dinsdag', 'woensdag', 'donderdag',
+#                 'vrijdag', 'zaterdag', 'zondag']
+#               [(now() - timedelta(days=1)).weekday()] }}
+#           dagverbruik: >
+#             {{ state_attr('sensor.waterverbruik_dag', 'last_period')
+#               | float(0) | round(3) }}
+#           gemiddelde: >
+#             {% if is_state('input_boolean.water_referentie_beschikbaar_bij_dagcontrole', 'on') %}
+#               {{ states('input_number.water_gemiddelde_bij_dagcontrole') | float(0) | round(3) }}
+#             {% else %}
+#               n.v.t.
+#             {% endif %}
+#           alarmdrempel: >
+#             {% if is_state('input_boolean.water_referentie_beschikbaar_bij_dagcontrole', 'on') %}
+#               {{ states('input_number.water_alarmdrempel_bij_dagcontrole') | float(0) | round(3) }}
+#             {% else %}
+#               n.v.t.
+#             {% endif %}
+#           afwijkende_dagen: >
+#             {{ states('counter.water_boven_alarmdrempel_dagen') | int(0) }}
+#           nachtstroming: >
+#             {% if is_state('input_boolean.water_nachtmelding_verstuurd', 'on') %}
+#               ja
+#             {% else %}
+#               nee
+#             {% endif %}
+#       # Rij toevoegen aan Google Sheets
+#       - action: google_sheets.append_sheet
+#         data:
+#           config_entry: 12345678901234567890123456    << Vul hier je eigen config_entry in
+#           worksheet: Waterverbruik
+#           data:
+#             Datum: "{{ datum }}"
+#             Dag: "{{ dag }}"
+#             Dagverbruik_m3: "{{ dagverbruik }}"
+#             Zevendaags_gemiddelde_m3: "{{ gemiddelde }}"
+#             Alarmdrempel_m3: "{{ alarmdrempel }}"
+#             Opeenvolgende_afwijkende_dagen: "{{ afwijkende_dagen }}"
+#             Nachtstroming_na_dag: "{{ nachtstroming }}"
+#       # Registratiedatum pas bijwerken nadat de rij is toegevoegd
+#       - service: input_datetime.set_datetime
+#         target:
+#           entity_id: input_datetime.water_laatste_sheet_registratie
+#         data:
+#           date: "{{ now().strftime('%Y-%m-%d') }}"
+#           time: "{{ now().strftime('%H:%M:%S') }}"
+#     trace:
+#       stored_traces: 10
+#     mode: single
+
+
+
+
+    

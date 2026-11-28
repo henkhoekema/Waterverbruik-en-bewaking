@@ -1,0 +1,125 @@
+# Mocht je deze niet hebben....
+# Voorbeeld template om je waterstand te registreren
+# Waterstand gemeten sinds ingebruikname HomeWizard watermeter (88.005).
+#   - sensor:
+#       - name: Watermeter reading
+#         unique_id: watermeter_running_total
+#         state_class: total_increasing
+#         unit_of_measurement: m³
+#         device_class: water
+#         icon: mdi:gauge
+#         state: >
+#           {{ 88.005 + states.sensor.watermeter_195200_totaal_water_verbruik.state | float(0) }}
+
+  # Gemiddeld dagelijks waterverbruik deze week
+  - sensor:
+      - name: Water weekgemiddelde
+        unique_id: water_weekgemiddelde
+        unit_of_measurement: "m³"
+        device_class: water
+        state_class: measurement
+        icon: mdi:chart-line
+        state: >
+          {% set verbruik = states('sensor.waterverbruik_week') | float(0) %}
+          {% set dagen = now().weekday() + 1 %}
+          {{ (verbruik / dagen) | round(3) }}
+
+  # Gemiddeld dagelijks waterverbruik deze maand
+  - sensor:
+      - name: Water maandgemiddelde
+        unique_id: water_maandgemiddelde
+        unit_of_measurement: "m³"
+        device_class: water
+        state_class: measurement
+        icon: mdi:chart-bar
+        state: >
+          {% set verbruik = states('sensor.waterverbruik_maand') | float(0) %}
+          {% set dagen = now().day %}
+          {{ (verbruik / dagen) | round(3) }}
+
+  # Alarmdrempel: 25% boven maandgemiddelde
+  - sensor:
+      - name: Water alarmdrempel
+        unique_id: water_alarmdrempel
+        unit_of_measurement: "m³"
+        device_class: water
+        state_class: measurement
+        icon: mdi:alert-circle-outline
+        state: >
+          {% set dagen = states('input_number.water_geldige_dagen') | int(0) %}
+          {% set gemiddelde = states('sensor.water_7dagen_gemiddelde') | float(none) %}
+          {% if dagen < 7 or gemiddelde is none %}
+            {{ none }}
+          {% else %}
+            {{ (gemiddelde * 1.25) | round(3) }}
+          {% endif %}
+
+
+  # Deze template berekent het voortschrijdend gemiddelde van de zeven helpers
+  - sensor:
+      - name: Water 7 dagen gemiddelde
+        unique_id: water_7_dagen_gemiddelde
+        unit_of_measurement: "m³"
+        device_class: water
+        state_class: measurement
+        icon: mdi:chart-line
+        state: >
+          {% set dagen = states('input_number.water_geldige_dagen') | int(0) %}
+          {% if dagen < 7 %}
+            {{ none }}
+          {% else %}
+            {% set totaal =
+              states('input_number.water1') | float(0) +
+              states('input_number.water2') | float(0) +
+              states('input_number.water3') | float(0) +
+              states('input_number.water4') | float(0) +
+              states('input_number.water5') | float(0) +
+              states('input_number.water6') | float(0) +
+              states('input_number.water7') | float(0)
+            %}
+            {{ (totaal / 7) | round(3) }}
+          {% endif %}
+
+
+# We gaan de nachtelijke waterstroming bewaken met de oorspronkelijke HomeWizard-sensor:
+# sensor.watermeter_195200_water_gebruik
+#   Bewakingsperiode: 00:00 tot 06:00 uur.
+#   Minimale waterstroming: meer dan 0,1 liter per minuut.
+#   Tijdsduur: de stroming moet minimaal 15 minuten onafgebroken aanwezig zijn.
+#   Melding: maximaal één waarschuwing per nacht.
+# Dit is een aanvullende controle naast het dagelijkse verbruiksalarm.
+# Een kleine, langdurige waterstroming kan namelijk wijzen op een lekkage,
+# ook wanneer het totale dagverbruik nog normaal lijkt.
+
+# Template: nachtelijke waterstroming
+  - binary_sensor:
+      - name: Water nachtelijke stroming
+        unique_id: water_nachtelijke_stroming
+        device_class: problem
+        icon: mdi:water-alert
+        state: >
+          {{ states('sensor.watermeter_195200_water_gebruik') | float(0) > 0.1 }}
+        delay_on: "00:15:00"
+
+
+# Nu kun je alleen het aantal beschikbare meetdagen bekijken.
+# De oorspronkelijke input_number.water_geldige_dagen blijft op de achtergrond actief voor de berekeningen.
+# Zo voorkom je dat je per ongeluk de waarde handmatig verandert en de zevendaagse bewaking beïnvloedt.
+  - sensor:
+      - name: Water geldige meetdagen
+        unique_id: water_geldige_meetdagen
+        state: >
+          {{ states('input_number.water_geldige_dagen') | int(0) }}
+        icon: mdi:calendar-check
+        unit_of_measurement: "dagen"
+
+
+  - binary_sensor:
+      - name: Water nachtmelding verstuurd
+        unique_id: water_nachtmelding_verstuurd
+        state: >
+          {{ is_state('input_boolean.water_nachtmelding_verstuurd', 'on') }}
+        icon: mdi:bell-check
+
+
+        
