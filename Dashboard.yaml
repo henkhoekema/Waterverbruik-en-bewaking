@@ -1,0 +1,190 @@
+type: vertical-stack
+cards:
+  - type: markdown
+    content: >
+      # 💧 Afwijkend waterverbruik
+
+      Monitoring van waterverbruik en mogelijke lekkages
+
+
+      Met als doel:
+
+      Het monitoren van waterverbruik om afwijkingen vroegtijdig te signaleren,
+      zodat mogelijke oorzaken zoals verhoogd watergebruik, een lekkende
+      leiding, een defecte waterinstallatie of onnodig waterverlies tijdig
+      onderzocht kunnen worden.
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: sensor
+        entity: sensor.watermeter_195200_water_gebruik
+        name: Actueel waterverbruik
+        icon: mdi:water
+        graph: line
+        hours_to_show: 24
+      - type: sensor
+        entity: sensor.waterverbruik_dag
+        name: Vandaag
+        icon: mdi:water-check
+        graph: line
+        hours_to_show: 24
+  - type: entities
+    title: Verbruiksgegevens
+    show_header_toggle: false
+    entities:
+      - entity: sensor.waterverbruik_dag
+        name: Dagverbruik
+        tap_action:
+          action: none
+      - entity: sensor.waterverbruik_week
+        name: Weekverbruik
+        tap_action:
+          action: none
+      - entity: sensor.waterverbruik_maand
+        name: Maandverbruik
+        tap_action:
+          action: none
+      - entity: sensor.waterverbruik_jaar
+        name: Jaarverbruik
+        tap_action:
+          action: none
+      - entity: sensor.watermeter_195200_totaal_water_verbruik
+        name: Totaal watermeter
+        tap_action:
+          action: none
+      - entity: sensor.watermeter_reading
+        name: Meterstand
+        tap_action:
+          action: none
+  - type: entities
+    title: Gemiddelde en alarmbewaking
+    show_header_toggle: false
+    entities:
+      - entity: sensor.water_7_dagen_gemiddelde
+        name: Gemiddelde laatste 7 dagen
+        tap_action:
+          action: none
+      - entity: sensor.water_alarmdrempel
+        name: Alarmdrempel 125%
+        tap_action:
+          action: none
+      - entity: sensor.water_weekgemiddelde
+        name: Gemiddelde kalenderweek
+        tap_action:
+          action: none
+      - entity: sensor.water_maandgemiddelde
+        name: Gemiddelde kalendermaand
+        tap_action:
+          action: none
+      - entity: sensor.water_geldige_meetdagen
+        name: Beschikbare meetdagen
+        tap_action:
+          action: none
+      - entity: counter.water_boven_alarmdrempel_dagen
+        name: Opeenvolgende afwijkende dagen
+        tap_action:
+          action: none
+  - type: entities
+    title: Nachtelijke bewaking
+    show_header_toggle: false
+    entities:
+      - type: custom:template-entity-row
+        entity: binary_sensor.water_nachtelijke_stroming
+        name: Langdurige waterstroming
+        icon: |
+          {% if is_state('binary_sensor.water_nachtelijke_stroming', 'on') %}
+            mdi:water-alert
+          {% else %}
+            mdi:water-check
+          {% endif %}
+        state: |
+          {% if is_state('binary_sensor.water_nachtelijke_stroming', 'on') %}
+            Probleem
+          {% else %}
+            OK
+          {% endif %}
+        tap_action:
+          action: none
+        card_mod:
+          style: |
+            .state {
+              color:
+              {% if is_state('binary_sensor.water_nachtelijke_stroming', 'on') %}
+                red
+              {% else %}
+                green
+              {% endif %};
+              font-weight: bold;
+            }
+      - type: custom:template-entity-row
+        entity: binary_sensor.water_nachtmelding_verstuurd
+        name: Nachtmelding verstuurd
+        state: |
+          {% if is_state('binary_sensor.water_nachtmelding_verstuurd', 'on') %}
+            Ja
+          {% else %}
+            Nee
+          {% endif %}
+        tap_action:
+          action: none
+        card_mod:
+          style: |
+            .state {
+              color:
+              {% if is_state('binary_sensor.water_nachtmelding_verstuurd', 'on') %}
+                red
+              {% else %}
+                var(--primary-text-color)
+              {% endif %};
+              font-weight: bold;
+            }
+  - type: history-graph
+    title: Actuele waterstroming - 24 uur
+    hours_to_show: 24
+    entities:
+      - entity: sensor.watermeter_195200_water_gebruik
+        name: Waterstroming
+        tap_action:
+          action: none
+  - type: statistics-graph
+    title: Waterverbruik - afgelopen 30 dagen
+    chart_type: bar
+    period: day
+    days_to_show: 30
+    stat_types:
+      - change
+    entities:
+      - sensor.watermeter_195200_totaal_water_verbruik
+  - type: entities
+    title: Dagelijkse meetwaarden
+    show_header_toggle: false
+    entities:
+      - entity: input_number.water1
+        name: Gisteren
+        tap_action:
+          action: none
+      - entity: input_number.water2
+        name: Eergisteren
+        tap_action:
+          action: none
+      - entity: input_number.water3
+        name: 3 dagen geleden
+        tap_action:
+          action: none
+      - entity: input_number.water4
+        name: 4 dagen geleden
+        tap_action:
+          action: none
+      - entity: input_number.water5
+        name: 5 dagen geleden
+        tap_action:
+          action: none
+      - entity: input_number.water6
+        name: 6 dagen geleden
+        tap_action:
+          action: none
+      - entity: input_number.water7
+        name: 7 dagen geleden
+        tap_action:
+          action: none
