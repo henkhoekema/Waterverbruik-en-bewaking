@@ -231,16 +231,15 @@ De auteur aanvaardt geen aansprakelijkheid voor schade, letsel, gevolgschade of 
 
 Gebruik ervan geschiedt volledig op eigen risico. De automatisering vervangt nooit geschikte elektrische beveiligingen, professionele controles of de geldende veiligheidsvoorschriften.
 
-## Licentie
+---
 
-Dit project is beschikbaar onder de Creative Commons
-Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0).
+Licentie
 
-Je mag dit project gratis gebruiken, kopiëren, aanpassen en delen,
-mits je Henk Hoekema als oorspronkelijke maker vermeldt.
+Dit project is beschikbaar onder de Creative Commons Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0).
 
-Commercieel gebruik is niet toegestaan zonder voorafgaande
-schriftelijke toestemming.
+Je mag dit project gratis gebruiken, kopiëren, aanpassen en delen, mits de oorspronkelijke maker wordt vermeld.
+
+Commercieel gebruik is niet toegestaan zonder voorafgaande schriftelijke toestemming.
 
 Licentievoorwaarden:
 https://creativecommons.org/licenses/by-nc/4.0/
